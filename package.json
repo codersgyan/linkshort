@@ -1,0 +1,22 @@
+{
+  "name": "linkshort",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/api",
+    "test": "npm test -w apps/api",
+    "typecheck": "npm run typecheck --workspaces",
+    "build": "npm run build -w apps/web && npm run build -w apps/api",
+    "start": "npm start -w apps/api"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
