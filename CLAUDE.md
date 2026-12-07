@@ -47,7 +47,7 @@ Node runs the API's `.ts` files directly (built-in type stripping, no tsx/ts-nod
 
 - Feature specs live in specs/<feature>/SPEC.md
 - Implementation plan live in specs/<feature>/PLAN.md
-- Before implementing a feature, read the approved SPED.md and PLAN.md
+- Before implementing a feature, read the approved SPEC.md and PLAN.md
 - If implementation is conflicting with an approved spec, stop and suggest the changes first.
 - DO NOT MODIFY A SPEC WITHOUT ASKING
 
