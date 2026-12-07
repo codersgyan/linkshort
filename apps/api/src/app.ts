@@ -12,6 +12,8 @@ export interface Frontend {
 interface AppOptions {
   store?: LinkStore;
   frontend?: Frontend;
+  /** Current time in epoch milliseconds. */
+  now?: () => number;
 }
 
 function isHttpUrl(value: unknown): value is string {
@@ -24,7 +26,7 @@ function isHttpUrl(value: unknown): value is string {
   }
 }
 
-export function createApp({ store = createMemoryStore(), frontend }: AppOptions = {}) {
+export function createApp({ store = createMemoryStore(), frontend, now = Date.now }: AppOptions = {}) {
   const app = express();
 
   // 1. JSON body parsing
@@ -46,12 +48,12 @@ export function createApp({ store = createMemoryStore(), frontend }: AppOptions 
 
   // 4. Short-code redirect. The code is used exactly as received (hyphens included).
   app.get("/:code", (req, res) => {
-    const url = store.get(req.params.code);
-    if (!url) {
+    const link = store.get(req.params.code);
+    if (!link) {
       res.status(404).json({ error: "Short link not found." });
       return;
     }
-    res.redirect(301, url);
+    res.redirect(301, link.url);
   });
 
   // 5. Frontend HTML

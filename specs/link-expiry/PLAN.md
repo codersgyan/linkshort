@@ -51,7 +51,7 @@ The store keeps a record per code, `{ url, expiresAt?: number }` (epoch ms). It 
 - **Frontend timezone formatting:** this is verified manually (AC17–AC19) because the spec excludes a frontend test framework.
 
 ## Tasks
-- [ ] T1 (R15, R1 groundwork) Add `now?: () => number` to `AppOptions` (default `Date.now`). Extend `StoredLink`/`LinkStore`/`createMemoryStore` (records, `setExpiry`, mixed seeds), and update `GET /:code` and POST to the new `get()`/`create()` shapes with no behaviour change. Verify: `npm run typecheck && npm test` (existing suite green).
+- [x] T1 (R15, R1 groundwork) Add `now?: () => number` to `AppOptions` (default `Date.now`). Extend `StoredLink`/`LinkStore`/`createMemoryStore` (records, `setExpiry`, mixed seeds), and update `GET /:code` and POST to the new `get()`/`create()` shapes with no behaviour change. Verify: `npm run typecheck && npm test` (existing suite green).
 - [ ] T2 (Definitions: valid expiresAt, window, R3, AC3, AC4) Create `expiry.ts` with `parseExpiresAt`, `inExpiryWindow`, `isExpired` and the error/HTML constants. Verify: `npm run typecheck`.
 - [ ] T3 (R1, R2, R3, R21; AC1, AC2, AC3, AC4, AC20) Add `expiresAt` handling to POST /links, with the URL checked first. Write tests in `expiry.test.ts`. Verify: `npm test -w apps/api -- -t "POST /links expiry"`.
 - [ ] T4 (R4, R5, R6, R7; AC5, AC6, AC7, AC8) Add the 302 + no-store, 410 JSON and 410 HTML branches to `GET /:code`, with tests for the boundary at T+1h−1ms vs T+1h, the Accept variants, the missing `location` header, the HTML not containing the URL, and the 30-days-later case. Verify: `npm test -w apps/api -- -t "GET /:code expiry"`.
