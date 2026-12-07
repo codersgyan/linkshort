@@ -6,6 +6,7 @@ interface LinkEntry {
   code: string;
   short: string;
   original: string;
+  expiresAt?: string;
 }
 
 type ExpiryChoice = "never" | "1h" | "1d" | "7d" | "30d" | "custom";
@@ -114,7 +115,7 @@ export default function App() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status}).`);
       const short = `${window.location.origin}/${data.code}`;
-      setLinks((prev) => [{ code: data.code, short, original: url.trim() }, ...prev]);
+      setLinks((prev) => [{ code: data.code, short, original: url.trim(), expiresAt: data.expiresAt }, ...prev]);
       setUrl("");
       setExpiryChoice("never");
       setCustomExpiry("");
@@ -190,6 +191,9 @@ export default function App() {
                   <div className="link-info">
                     <code className="short-url">{entry.short}</code>
                     <span className="original-url">{entry.original}</span>
+                    <span className="expiry-label">
+                      {entry.expiresAt ? `Expires ${new Date(entry.expiresAt).toLocaleString()}` : "No expiry"}
+                    </span>
                   </div>
                   <div className="actions">
                     <button type="button" className="button secondary" onClick={() => handleCopy(entry)}>

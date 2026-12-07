@@ -59,7 +59,7 @@ The store keeps a record per code, `{ url, expiresAt?: number }` (epoch ms). It 
 - [x] T6 (R15; AC16) Add a clock test: a mutable clock moved from T to T+1h gives 302 then 410, and an app with no `now` accepts `expiresAt` set to real now + 1h. Verify: `npm test -w apps/api -- -t "clock"`.
 - [x] T7 (R16, R17; AC17) Add `ExpiryPicker`, `toLocalIsoWithOffset` and `resolveExpiry`, wire them into the create form (Never sends no `expiresAt`), and add styles. Verify: `npm run typecheck`, then manual check in `npm run dev` (DevTools Network shows the request body).
 - [x] T8 (R18; AC18) Confirm that a 400 from create shows the server message in `#form-error` and adds no row. Choose Custom… 30 s ahead. Verify: manual check in `npm run dev`.
-- [ ] T9 (R19; AC17) Add the row label "Expires <toLocaleString>" or "No expiry", set once from `entry.expiresAt`. Verify: manual check in `npm run dev`.
+- [x] T9 (R19; AC17) Add the row label "Expires <toLocaleString>" or "No expiry", set once from `entry.expiresAt`. Verify: manual check in `npm run dev`.
 - [ ] T10 (R20; AC19) Add the inline "Edit expiry" editor with Save (PATCH; `null` for Never; label update or row error) and Cancel (no request). Verify: `npm run typecheck`, then manual check: 7 days, Never, Cancel, and a forced 400 (Custom in the past) or 410 (an expired link).
 - [ ] T11 (Constraints, Verification) Run the full check and the end-to-end flow from the spec: Custom… about 2 min ahead → "Expires …" → Open redirects → after expiry, Open shows the 410 page with a link home. Verify: `npm test && npm run typecheck && npm run build`, then the manual flow in `npm run dev`.
 
