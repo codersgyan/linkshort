@@ -98,6 +98,11 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [links, setLinks] = useState<LinkEntry[]>([]);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [editingCode, setEditingCode] = useState<string | null>(null);
+  const [editChoice, setEditChoice] = useState<ExpiryChoice>("never");
+  const [editCustom, setEditCustom] = useState("");
+  const [rowError, setRowError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -123,6 +128,34 @@ export default function App() {
       setError(err instanceof TypeError ? "Could not reach the server." : (err as Error).message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  function startEditing(code: string) {
+    setEditingCode(code);
+    setEditChoice("never");
+    setEditCustom("");
+    setRowError("");
+  }
+
+  async function handleSaveExpiry(code: string) {
+    setSaving(true);
+    setRowError("");
+
+    try {
+      const res = await fetch(`/links/${encodeURIComponent(code)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expiresAt: resolveExpiry(editChoice, editCustom) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status}).`);
+      setLinks((prev) => prev.map((link) => (link.code === code ? { ...link, expiresAt: data.expiresAt } : link)));
+      setEditingCode(null);
+    } catch (err) {
+      setRowError(err instanceof TypeError ? "Could not reach the server." : (err as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -202,7 +235,27 @@ export default function App() {
                     <a className="button secondary" href={entry.short} target="_blank" rel="noreferrer">
                       Open
                     </a>
+                    <button type="button" className="button secondary" onClick={() => startEditing(entry.code)} disabled={saving}>
+                      Edit expiry
+                    </button>
                   </div>
+                  {editingCode === entry.code && (
+                    <div className="expiry-editor">
+                      <ExpiryPicker
+                        choice={editChoice}
+                        custom={editCustom}
+                        onChoiceChange={setEditChoice}
+                        onCustomChange={setEditCustom}
+                      />
+                      <button type="button" className="button" onClick={() => handleSaveExpiry(entry.code)} disabled={saving}>
+                        Save
+                      </button>
+                      <button type="button" className="button secondary" onClick={() => setEditingCode(null)} disabled={saving}>
+                        Cancel
+                      </button>
+                      {rowError && <p className="error row-error" role="alert">{rowError}</p>}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>}

@@ -166,6 +166,16 @@ body {
   font-size: 0.875rem;
 }
 
+.link-row .expiry-editor {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
+.row-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 /* Buttons */
 
 .button {
@@ -305,6 +315,7 @@ body {
 
 .link-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -386,8 +397,13 @@ body {
 
   .link-row {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: 0.75rem;
+  }
+
+  .link-row .expiry-editor {
+    flex-basis: auto;
   }
 
   .actions .button {
