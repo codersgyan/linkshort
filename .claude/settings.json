@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "i=$(cat); set -- $(printf '%s' \"$i\" | node -e 'const j=JSON.parse(require(\"fs\").readFileSync(0,\"utf8\"));console.log(String(j.stop_hook_active===true),j.session_id||\"default\")'); f=\"${TMPDIR:-/tmp}/claude-stop-hook-$2\"; [ \"$1\" = true ] || rm -f \"$f\"; n=$(cat \"$f\" 2>/dev/null || echo 0); if [ \"$n\" -ge 3 ]; then rm -f \"$f\"; echo 'npm test still failing after 3 blocked stops; allowing stop.' 1>&2; exit 0; fi; cd \"$CLAUDE_PROJECT_DIR\" && npm test 1>&2 && { rm -f \"$f\"; exit 0; }; echo $((n+1)) > \"$f\"; echo \"npm test failed (block $((n+1))/3). Fix the failing tests before stopping.\" 1>&2; exit 2",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
