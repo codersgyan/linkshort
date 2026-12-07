@@ -70,6 +70,39 @@ export function createApp({ store = createMemoryStore(), frontend, now = Date.no
     res.status(201).json({ code: store.create(url, expiresAt), expiresAt: new Date(expiresAt).toISOString() });
   });
 
+  // Checks run in a fixed order: unknown code, expired link, invalid body.
+  app.patch("/links/:code", (req, res) => {
+    const { code } = req.params;
+    const link = store.get(code);
+    if (!link) {
+      res.status(404).json({ error: "Short link not found." });
+      return;
+    }
+    const time = now();
+    if (isExpired(link, time)) {
+      res.status(410).json({ error: EXPIRED_ERROR });
+      return;
+    }
+    const body: unknown = req.body;
+    if (typeof body !== "object" || body === null || !Object.hasOwn(body, "expiresAt")) {
+      res.status(400).json({ error: EXPIRY_ERROR });
+      return;
+    }
+    const requested = (body as { expiresAt: unknown }).expiresAt;
+    if (requested === null) {
+      store.setExpiry(code, null);
+      res.json({ code });
+      return;
+    }
+    const expiresAt = acceptedExpiry(requested, time);
+    if (expiresAt === undefined) {
+      res.status(400).json({ error: EXPIRY_ERROR });
+      return;
+    }
+    store.setExpiry(code, expiresAt);
+    res.json({ code, expiresAt: new Date(expiresAt).toISOString() });
+  });
+
   // 4. Short-code redirect. The code is used exactly as received (hyphens included).
   app.get("/:code", (req, res) => {
     const link = store.get(req.params.code);

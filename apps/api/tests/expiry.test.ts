@@ -104,3 +104,62 @@ describe("GET /:code expiry", () => {
     expect(res.status).toBe(410);
   });
 });
+
+describe("PATCH /links/:code", () => {
+  const seed = { "abc-123": { url: LONG_URL, expiresAt: T + HOUR } };
+  const patch = (app: ReturnType<typeof createApp>, body: object, code = "abc-123") =>
+    request(app).patch(`/links/${code}`).send(body);
+
+  it("replaces the expiry", async () => {
+    const clock = { t: T };
+    const app = appAt(clock, seed);
+    const res = await patch(app, { expiresAt: "2026-06-03T00:00:00Z" });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ code: "abc-123", expiresAt: "2026-06-03T00:00:00.000Z" });
+    clock.t = T + 2 * HOUR;
+    expect((await request(app).get("/abc-123")).status).toBe(302);
+  });
+
+  it("removes the expiry and ignores other fields", async () => {
+    const clock = { t: T };
+    const app = appAt(clock, seed);
+    const res = await patch(app, { expiresAt: null, url: "https://example.org" });
+
+    expect(res.body).toEqual({ code: "abc-123" });
+    clock.t = T + 2 * HOUR;
+    const get = await request(app).get("/abc-123");
+    expect(get.status).toBe(301);
+    expect(get.headers.location).toBe(LONG_URL);
+  });
+
+  it.each([{}, [], { expiresAt: "tomorrow" }, { expiresAt: "2026-06-01T00:00:00Z" }])(
+    "rejects %j and leaves the link unchanged",
+    async (body) => {
+      const clock = { t: T };
+      const app = appAt(clock, seed);
+      const res = await patch(app, body);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: EXPIRY_ERROR });
+      expect((await request(app).get("/abc-123")).status).toBe(302);
+      clock.t = T + HOUR;
+      expect((await request(app).get("/abc-123")).status).toBe(410);
+    },
+  );
+
+  it("matches the code exactly, reporting unknown before invalid body", async () => {
+    const res = await patch(appAt({ t: T }, seed), {}, "abc123");
+
+    expect(res.status).toBe(404);
+  });
+
+  it.each([{}, { expiresAt: null }])("does not revive an expired link with %j", async (body) => {
+    const app = appAt({ t: T + HOUR }, seed);
+    const res = await patch(app, body);
+
+    expect(res.status).toBe(410);
+    expect(res.body).toEqual({ error: EXPIRED_ERROR });
+    expect((await request(app).get("/abc-123")).status).toBe(410);
+  });
+});
