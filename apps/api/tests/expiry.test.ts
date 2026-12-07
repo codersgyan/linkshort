@@ -163,3 +163,21 @@ describe("PATCH /links/:code", () => {
     expect((await request(app).get("/abc-123")).status).toBe(410);
   });
 });
+
+describe("clock", () => {
+  it("reads the injected now() on each request", async () => {
+    const clock = { t: T };
+    const app = appAt(clock, { abc: { url: LONG_URL, expiresAt: T + HOUR } });
+
+    expect((await request(app).get("/abc")).status).toBe(302);
+    clock.t = T + HOUR;
+    expect((await request(app).get("/abc")).status).toBe(410);
+  });
+
+  it("defaults to the system clock", async () => {
+    const expiresAt = new Date(Date.now() + HOUR).toISOString();
+    const res = await request(createApp()).post("/links").send({ url: LONG_URL, expiresAt });
+
+    expect(res.status).toBe(201);
+  });
+});
