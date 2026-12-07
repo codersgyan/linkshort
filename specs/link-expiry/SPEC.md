@@ -22,6 +22,7 @@ LinkShort users sometimes share links that should work only for a limited time (
 - **Expired**: `now ≥ expiresAt`.
 - **Expiry error**: `400 {"error": "Provide a valid \"expiresAt\": an ISO 8601 date-time with a timezone offset, between 1 minute and 365 days from now."}`
 - **Expired error**: `{"error": "Short link has expired."}`
+- **Rejected body**: a body sent as `application/json` that the JSON parser does not accept: malformed JSON, a top-level value other than an object or array (e.g. `null`, `"x"`), or a body over the parser's size limit.
 
 ## Requirements (EARS)
 
@@ -40,12 +41,13 @@ LinkShort users sometimes share links that should work only for a limited time (
 ### Update (PATCH /links/:code)
 - R8: When PATCH /links/:code targets an existing, non-expired link with a valid `expiresAt` within the expiry window, the API shall replace the expiry and respond `200 {code, expiresAt}` (UTC ISO as in R2).
 - R9: When PATCH /links/:code targets an existing, non-expired link with `expiresAt: null`, the API shall remove the expiry and respond `200 {code}`.
-- R10: If the PATCH body has no `expiresAt` key, or `expiresAt` is invalid or outside the expiry window, then the API shall respond with the expiry error and leave the link unchanged.
-- R11: If PATCH /links/:code targets an unknown code, then the API shall respond `404 {"error": "Short link not found."}`.
-- R12: If PATCH /links/:code targets an expired link, then the API shall respond `410` with the expired error as JSON and leave the link unchanged.
+- R10: If the PATCH body is not a rejected body (R23) and it has no `expiresAt` key, or `expiresAt` is invalid or outside the expiry window, then the API shall respond with the expiry error and leave the link unchanged.
+- R11: If PATCH /links/:code, without a rejected body (R23), targets an unknown code, then the API shall respond `404 {"error": "Short link not found."}`.
+- R12: If PATCH /links/:code, without a rejected body (R23), targets an expired link, then the API shall respond `410` with the expired error as JSON and leave the link unchanged.
 - R13: The API shall ignore PATCH body fields other than `expiresAt`.
 - R14: The API shall match PATCH codes exactly as received, including codes containing hyphens.
-- R22: When a PATCH request has more than one problem, the API shall report only the first in this order: unknown code (404), expired link (410), invalid body (400).
+- R22: When a PATCH request has more than one problem, the API shall report only the first in this order: unknown code (404), expired link (410), invalid body (400). A rejected body (R23) comes before all of these.
+- R23: If a PATCH request has a rejected body, then the API shall respond `{"error": "Invalid request."}` with the parser's 4xx status (`400`, or `413` when too large), without checking the code or its expiry, and leave the link unchanged.
 
 ### Clock
 - R15: The API shall take the current time from an optional `now` function passed to `createApp`, defaulting to the system clock.
@@ -91,7 +93,7 @@ API criteria use `now = () => T`, T = `2026-06-01T00:00:00.000Z`, unless stated 
   - `apps/web/src/App.tsx`: form, `#form-error`, `links` state, `LinkEntry`, Copy/Open; `apps/web/src/styles.css`.
 - New/changed:
   - `POST /links`: `{url, expiresAt?: string | null}` → `201 {code, expiresAt?}` | `400 {error}`.
-  - `PATCH /links/:code`: `{expiresAt: string | null}` → `200 {code, expiresAt?}` | `400` | `404` | `410` (all errors are `{error}` JSON).
+  - `PATCH /links/:code`: `{expiresAt: string | null}` → `200 {code, expiresAt?}` | `400` | `404` | `410` | `413` (all errors are `{error}` JSON).
   - `GET /:code`: `301` (no expiry) | `302` + `no-store` (active expiry) | `410` (HTML or JSON) | `404`.
   - `createApp({ store, frontend?, now?: () => number })`.
   - `LinkStore` and its seed support links with an expiry; existing `Record<string, string>` seeds keep working.
