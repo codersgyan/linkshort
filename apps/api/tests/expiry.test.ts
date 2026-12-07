@@ -1,11 +1,12 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.ts";
-import { EXPIRY_ERROR } from "../src/expiry.ts";
+import { EXPIRED_ERROR, EXPIRY_ERROR } from "../src/expiry.ts";
 import { createMemoryStore, type StoredLink } from "../src/store.ts";
 
 const LONG_URL = "https://example.com/products/laptops";
 const T = Date.parse("2026-06-01T00:00:00.000Z");
+const HOUR = 3_600_000;
 
 function appAt(clock: { t: number }, seed?: Record<string, string | StoredLink>) {
   return createApp({ store: createMemoryStore(seed), now: () => clock.t });
@@ -63,5 +64,43 @@ describe("POST /links expiry", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error).toContain('"url"');
+  });
+});
+
+describe("GET /:code expiry", () => {
+  const seed = { "abc-123": { url: LONG_URL, expiresAt: T + HOUR } };
+
+  it("redirects with 302 and no-store until the last millisecond", async () => {
+    const res = await request(appAt({ t: T + HOUR - 1 }, seed)).get("/abc-123");
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(LONG_URL);
+    expect(res.headers["cache-control"]).toBe("no-store");
+  });
+
+  it.each([undefined, "*/*", "application/json"])("responds 410 JSON for Accept %s", async (accept) => {
+    const req = request(appAt({ t: T + HOUR }, seed)).get("/abc-123");
+    const res = await (accept ? req.set("Accept", accept) : req);
+
+    expect(res.status).toBe(410);
+    expect(res.body).toEqual({ error: EXPIRED_ERROR });
+    expect(res.headers.location).toBeUndefined();
+  });
+
+  it("serves a browser an HTML page without the original URL", async () => {
+    const res = await request(appAt({ t: T + HOUR }, seed))
+      .get("/abc-123")
+      .set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+
+    expect(res.status).toBe(410);
+    expect(res.headers["content-type"]).toMatch(/text\/html/);
+    expect(res.text).toContain('href="/"');
+    expect(res.text).not.toContain("example.com");
+  });
+
+  it("stays 410 30 days later", async () => {
+    const res = await request(appAt({ t: T + HOUR + 30 * 24 * HOUR }, seed)).get("/abc-123");
+
+    expect(res.status).toBe(410);
   });
 });

@@ -1,7 +1,14 @@
 import express from "express";
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { createMemoryStore, type LinkStore } from "./store.ts";
-import { EXPIRY_ERROR, inExpiryWindow, parseExpiresAt } from "./expiry.ts";
+import {
+  EXPIRED_ERROR,
+  EXPIRED_HTML,
+  EXPIRY_ERROR,
+  inExpiryWindow,
+  isExpired,
+  parseExpiresAt,
+} from "./expiry.ts";
 
 export interface Frontend {
   /** Serves frontend assets (Vite middleware in dev, static files in prod). */
@@ -68,6 +75,17 @@ export function createApp({ store = createMemoryStore(), frontend, now = Date.no
     const link = store.get(req.params.code);
     if (!link) {
       res.status(404).json({ error: "Short link not found." });
+      return;
+    }
+    if (isExpired(link, now())) {
+      res.status(410).vary("Accept");
+      // JSON is listed first so that a missing or "*/*" Accept header gets JSON.
+      if (req.accepts(["application/json", "text/html"]) === "text/html") res.type("html").send(EXPIRED_HTML);
+      else res.json({ error: EXPIRED_ERROR });
+      return;
+    }
+    if (link.expiresAt !== undefined) {
+      res.set("Cache-Control", "no-store").redirect(302, link.url);
       return;
     }
     res.redirect(301, link.url);
