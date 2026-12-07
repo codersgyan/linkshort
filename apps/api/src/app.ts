@@ -1,6 +1,7 @@
 import express from "express";
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { createMemoryStore, type LinkStore } from "./store.ts";
+import { EXPIRY_ERROR, inExpiryWindow, parseExpiresAt } from "./expiry.ts";
 
 export interface Frontend {
   /** Serves frontend assets (Vite middleware in dev, static files in prod). */
@@ -26,6 +27,12 @@ function isHttpUrl(value: unknown): value is string {
   }
 }
 
+/** Epoch milliseconds if the value is a valid expiresAt inside the window. */
+function acceptedExpiry(value: unknown, now: number): number | undefined {
+  const ms = parseExpiresAt(value);
+  return ms !== undefined && inExpiryWindow(ms, now) ? ms : undefined;
+}
+
 export function createApp({ store = createMemoryStore(), frontend, now = Date.now }: AppOptions = {}) {
   const app = express();
 
@@ -43,7 +50,17 @@ export function createApp({ store = createMemoryStore(), frontend, now = Date.no
       res.status(400).json({ error: "Provide a valid http or https URL in the \"url\" field." });
       return;
     }
-    res.status(201).json({ code: store.create(url) });
+    const requested: unknown = req.body.expiresAt;
+    if (requested === undefined || requested === null) {
+      res.status(201).json({ code: store.create(url) });
+      return;
+    }
+    const expiresAt = acceptedExpiry(requested, now());
+    if (expiresAt === undefined) {
+      res.status(400).json({ error: EXPIRY_ERROR });
+      return;
+    }
+    res.status(201).json({ code: store.create(url, expiresAt), expiresAt: new Date(expiresAt).toISOString() });
   });
 
   // 4. Short-code redirect. The code is used exactly as received (hyphens included).
